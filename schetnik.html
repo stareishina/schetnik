@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Счётник — учёт заявок и денег для мастеров</title>
+<style>
+  :root{
+    --bg:#f4f6f8;
+    --card:#ffffff;
+    --ink:#1c2733;
+    --muted:#68788a;
+    --line:#dde4ec;
+    --accent:#0f7b6c;
+    --accent-dark:#0b5f54;
+    --warn:#b45309;
+    --danger:#b4372e;
+    --chip-bg:#eef3f7;
+    --shadow:0 1px 3px rgba(20,30,45,.08), 0 4px 14px rgba(20,30,45,.05);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.45;
+  }
+  header.top{
+    background:var(--card);
+    border-bottom:1px solid var(--line);
+    padding:14px 20px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+    position:sticky;
+    top:0;
+    z-index:5;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+  .brand .logo{
+    width:34px;height:34px;border-radius:9px;
+    background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;
+  }
+  header.top .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px}
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .kpi .label{font-size:13px;color:var(--muted)}
+  .kpi .value{font-size:24px;font-weight:700;margin-top:2px}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.warn .value{color:var(--warn)}
+  .kpi.danger .value{color:var(--danger)}
+  /* toolbar */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .search{flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:var(--card)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);font-size:13px;cursor:pointer;user-select:none;transition:.15s;
+  }
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* buttons */
+  button{font-family:inherit;cursor:pointer}
+  .btn{
+    border:none;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;
+    background:var(--accent);color:#fff;transition:.15s;
+  }
+  .btn:hover{background:var(--accent-dark)}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{background:var(--chip-bg)}
+  .btn.small{padding:6px 11px;font-size:13px;border-radius:8px}
+  .btn.danger-add{background:#fff;color:var(--danger);border:1px solid var(--danger)}
+  /* table */
+  .table-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{background:var(--chip-bg);font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .amount{font-variant-numeric:tabular-nums;font-weight:600}
+  .amount.paid{color:var(--muted)}
+  .amount.debt{color:var(--warn)}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .st-new{background:#e0ecff;color:#1d4ed8}
+  .st-work{background:#fef3c7;color:#92400e}
+  .st-done{background:#d1fae5;color:#065f46}
+  .st-debt{background:#fee2e2;color:#991b1b}
+  .row-actions{display:flex;gap:6px;justify-content:flex-end}
+  .empty{text-align:center;padding:36px 16px;color:var(--muted)}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(15,25,35,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+  .overlay.open{display:flex}
+  .modal{background:var(--card);border-radius:16px;max-width:520px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .modal h2{margin:0 0 16px;font-size:19px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+  .field input,.field select,.field textarea{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;
+  }
+  .field textarea{min-height:64px;resize:vertical}
+  .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .inline-amount{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #toast{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    background:#1c2733;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:30;
+  }
+  #toast.show{opacity:1}
+  .hint{font-size:12px;color:var(--muted);margin-top:12px}
+  @media (max-width:640px){
+    .wrap{padding:14px}
+    th.optional,td.optional{display:none}
+    table{font-size:13px}
+    th,td{padding:9px 10px}
+    .kpi .value{font-size:20px}
+  }
+  /* --- печатные документы: акт и счёт --- */
+  .doc-container{display:none}
+  .doc{font-size:13px;line-height:1.5;color:#111}
+  .doc h1{font-size:16px;margin:0 0 4px;font-weight:700}
+  .doc .center{text-align:center}
+  .doc .right{text-align:right}
+  .doc .row{display:flex;justify-content:space-between;margin:2px 0}
+  .doc table.doc-t{width:100%;border-collapse:collapse;margin:10px 0}
+  .doc table.doc-t th,.doc table.doc-t td{border:1px solid #000;padding:5px 8px;text-align:left;vertical-align:top}
+  .doc table.doc-t th{background:#f0f0f0}
+  .doc table.doc-t .sum{font-weight:700}
+  .doc .dtitle{font-size:14px;font-weight:700;text-align:center;margin:8px 0}
+  .doc .numdatum{font-size:14px;font-weight:700}
+  .doc .muted{color:#444}
+  .doc .krat{font-style:italic}
+  .doc .smeta{font-size:11px;color:#333}
+  @media print{
+    body *{visibility:hidden}
+    .doc-container,.doc-container *{visibility:visible}
+    .doc-container{display:block;position:absolute;left:0;top:0;width:100%;padding:24px}
+    header.top,.wrap,.overlay,.row-actions{display:none !important}
+    @page{size:A4;margin:14mm}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">С</div>
+    <span>Счётник</span>
+  </div>
+  <div class="actions">
+    <button class="btn ghost small" onclick="toast('Данные сохраняются автоматически в этом браузере')">💾 Сохранение</button>
+    <button class="btn ghost small" onclick="settingsRekv()">Реквизиты</button>
+    <button class="btn ghost small" onclick="exportData()">Экспорт</button>
+    <button class="btn ghost small" onclick="document.getElementById('importInput').click()">Импорт</button>
+    <input type="file" id="importInput" accept="application/json" style="display:none" onchange="importData(event)">
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="kpis">
+    <div class="kpi">
+      <div class="label">Доход за месяц</div>
+      <div class="value" id="kpiIncome">0 ₽</div>
+      <div class="sub">оплачено заявок в этом месяце</div>
+    </div>
+    <div class="kpi warn">
+      <div class="label">Долг клиентов</div>
+      <div class="value" id="kpiDebt">0 ₽</div>
+      <div class="sub">оплачено частично или полностью не оплачено</div>
+    </div>
+    <div class="kpi">
+      <div class="label">В работе</div>
+      <div class="value" id="kpiWork">0</div>
+      <div class="sub">активных заявок сейчас</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Всего заявок</div>
+      <div class="value" id="kpiTotal">0</div>
+      <div class="sub" id="kpiTotalSub">давно не видно?</div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <input class="search" type="search" id="searchInput" placeholder="Поиск по клиенту или работе..." oninput="render()">
+    <div class="filters" id="filters">
+      <button class="chip active" data-f="all" onclick="setFilter('all',this)">Все</button>
+      <button class="chip" data-f="new" onclick="setFilter('new',this)">Новые</button>
+      <button class="chip" data-f="work" onclick="setFilter('work',this)">В работе</button>
+      <button class="chip" data-f="done" onclick="setFilter('done',this)">Оплачены</button>
+      <button class="chip" data-f="debt" onclick="setFilter('debt',this)">Долги</button>
+    </div>
+    <button class="btn" id="btnNew" onclick="openCreate()">+ Новая заявка</button>
+  </div>
+
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Клиент / работа</th>
+          <th>Статус</th>
+          <th>Cумма</th>
+          <th>Оплачено</th>
+          <th>Дата</th>
+          <th>Тип</th>
+          <th class="optional"></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="emptyState">
+      <div class="big">🛠️</div>
+      <div>Пока нет заявок. Нажмите «+ Новая заявка», чтобы добавить первую.</div>
+      <div class="hint">Данные хранятся только в этом браузере — экспортируйте их периодически, чтобы не потерять.</div>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Новая заявка</h2>
+    <form onsubmit="save(event)">
+      <input type="hidden" id="fId">
+      <div class="field">
+        <label>Клиент</label>
+        <input id="fClient" required placeholder="Наименование или имя">
+      </div>
+      <div class="field">
+        <label>Работа / описание</label>
+        <textarea id="fWork" placeholder="Например: замена радиатора, монтаж проводки, обслуживание АПС"></textarea>
+      </div>
+      <div class="inline-amount">
+        <div class="field">
+          <label>Сумма, ₽</label>
+          <input id="fAmount" type="number" min="0" step="0.01" required value="">
+        </div>
+        <div class="field">
+          <label>Оплачено, ₽</label>
+          <input id="fPaid" type="number" min="0" step="0.01" value="">
+        </div>
+      </div>
+      <div class="inline-amount">
+        <div class="field">
+          <label>Статус</label>
+          <select id="fStatus">
+            <option value="new">Новая</option>
+            <option value="work">В работе</option>
+            <option value="done">Выполнена / оплачена</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Тип клиента</label>
+          <select id="fKind">
+            <option value="retail">Частное лицо</option>
+            <option value="b2b">Компания / подряд</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Дата</label>
+        <input id="fDate" type="date" required>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn ghost" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="btn" id="btnSave">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="doc-container" id="docContainer">
+  <div class="doc" id="docAct">
+    <div class="row">
+      <div class="dtitle">АКТ № <span data-actnum></span> сдачи-приёмки выполненных работ</div>
+    </div>
+    <div class="row">
+      <span data-city>г. ________________</span>
+      <span data-date></span>
+    </div>
+    <p><strong>Исполнитель:</strong> <span data-performer>________________</span></p>
+    <p><strong>Заказчик:</strong> <span data-client></span></p>
+    <p>Мы, нижеподписавшиеся, составили настоящий акт о том, что Исполнитель выполнил, а Заказчик принял следующие работы:</p>
+    <table class="doc-t">
+      <thead><tr><th>№</th><th>Наименование работ</th><th>Сумма, ₽</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td data-actwork></td><td class="sum" data-actamount></td></tr>
+      </tbody>
+    </table>
+    <div class="row" style="justify-content:flex-end">
+      <span class="krat">Итого: <strong data-acttotal></strong></span>
+    </div>
+    <p class="smeta">Сумма налога (НДС) <span data-actnds></span> — услуги оказаны в полном объёме, претензий по качеству нет.</p>
+    <p>Настоящий акт составлен в двух экземплярах, имеющих равную юридическую силу.</p>
+    <table class="doc-t" style="margin-top:30px">
+      <tbody>
+        <tr>
+          <td style="width:50%"><strong>Исполнитель:</strong><br><br>_____________ / _________________</td>
+          <td><strong>Заказчик:</strong><br><br>_____________ / _________________</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="doc" id="docBill">
+    <div class="dtitle">СЧЁТ № <span data-billnum></span> на оплату</div>
+    <div class="row">
+      <span>от <strong data-billdate></strong></span>
+      <span>Поставщик: <span data-billperformer></span></span>
+    </div>
+    <p><strong>Плательщик:</strong> <span data-client></span></p>
+    <table class="doc-t">
+      <thead><tr><th>№</th><th>Наименование услуги</th><th>Кол-во</th><th>Цена, ₽</th><th>Сумма, ₽</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td data-billwork></td><td>1</td><td data-billprice></td><td class="sum" data-billamount></td></tr>
+      </tbody>
+    </table>
+    <div class="row" style="justify-content:flex-end">
+      <span>Итого к оплате: <strong data-billtotal></strong></span>
+    </div>
+    <p class="krat">Всего наименований: 1, на сумму <strong data-billtotal2></strong><br>Сумма налога (НДС) <span data-billnds></span>.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY='schetnik.data.v1';
+  let state=[];
+  let filter='all';
+  let currentMonth;
+  const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+  function safeStorage(){
+    try{
+      localStorage.setItem('__t','1');
+      localStorage.removeItem('__t');
+      return true;
+    }catch(e){ return false; }
+  }
+  const canStore = safeStorage();
+
+  function load(){
+    if(!canStore) return [];
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY);
+      if(!raw) return [];
+      const arr=JSON.parse(raw);
+      return Array.isArray(arr)? arr : [];
+    }catch(e){ return []; }
+  }
+  function persist(){
+    currentMonth=new Date().toISOString().slice(0,7);
+    if(!canStore){ toast('Хранилище недоступно — данные в этой сессии не сохранятся'); return; }
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch(e){ toast('Не удалось сохранить данные'); }
+  }
+
+  function setFilter(f, el){
+    filter=f;
+    document.querySelectorAll('#filters .chip').forEach(c=>c.classList.remove('active'));
+    el.classList.add('active');
+    render();
+  }
+  window.setFilter=setFilter;
+
+  const statusMeta={
+    new:{label:'Новая', cls:'st-new'},
+    work:{label:'В работе', cls:'st-work'},
+    done:{label:'Оплачена', cls:'st-done'},
+    debt:{label:'Долг', cls:'st-debt'}
+  };
+  function deriveStatus(r){
+    if(r.paid>=r.amount && r.amount>0) return 'done';
+    if(r.paid>0) return 'debt';
+    return r.status;
+  }
+
+  function fmt(n){
+    const v=Math.round(n*100)/100;
+    return v.toLocaleString('ru-RU',{maximumFractionDigits:2}) + ' ₽';
+  }
+  function fmtDate(iso){
+    if(!iso) return '—';
+    const d=new Date(iso+'T00:00:00');
+    if(isNaN(d)) return '—';
+    return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'});
+  }
+
+  function render(){
+    const q=(document.getElementById('searchInput').value||'').trim().toLowerCase();
+    let rows=state.slice();
+
+    if(filter!=='all'){
+      rows=rows.filter(r=>deriveStatus(r)===filter);
+    }
+    if(q){
+      rows=rows.filter(r=>
+        (r.client||'').toLowerCase().includes(q) ||
+        (r.work||'').toLowerCase().includes(q)
+      );
+    }
+    rows.sort((a,b)=> (b.date||'').localeCompare(a.date||''));
+
+    const tbody=document.getElementById('tbody');
+    tbody.innerHTML='';
+    document.getElementById('emptyState').style.display = rows.length?'none':'block';
+
+    for(const r of rows){
+      const st=deriveStatus(r);
+      const meta=statusMeta[st];
+      const debt=Math.max(0, r.amount - r.paid);
+      const kindLabel = r.kind==='b2b' ? 'B2B' : 'Физлицо';
+      const tr=document.createElement('tr');
+      tr.innerHTML=
+        '<td><div style="font-weight:600">'+esc(r.client)+'</div>'+
+        '<div style="color:var(--muted);font-size:12px;margin-top:2px">'+esc(r.work||'')+'</div></td>'+
+        '<td><span class="badge '+meta.cls+'">'+meta.label+'</span></td>'+
+        '<td class="amount">'+fmt(r.amount)+'</td>'+
+        '<td class="amount '+(st==='done'?'paid':(debt>0?'debt':''))+'">'+fmt(r.paid)+
+          (debt>0?'<div style="font-size:12px;color:var(--warn)">долг '+fmt(debt)+'</div>':'')+'</td>'+
+        '<td>'+fmtDate(r.date)+'</td>'+
+        '<td>'+kindLabel+'</td>'+
+        '<td class="optional"><div class="row-actions">'+
+        '<button class="btn ghost small" title="Акт выполненных работ" onclick="printAct(\''+r.id+'\')">Акт</button>'+
+        '<button class="btn ghost small" title="Счёт на оплату" onclick="printBill(\''+r.id+'\')">Счёт</button>'+
+        '<button class="btn ghost small" title="Изменить" onclick="openEdit(\''+r.id+'\')">✎</button>'+
+        '<button class="btn danger-add small" title="Удалить" onclick="del(\''+r.id+'\')">🗑</button>'+
+        '</div></td>';
+      tbody.appendChild(tr);
+    }
+    renderKpis();
+  }
+  window.render=render;
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function renderKpis(){
+    const m=currentMonth||new Date().toISOString().slice(0,7);
+    const closedThisMonth=state.filter(r=> (r.date||'').startsWith(m) && deriveStatus(r)==='done');
+    const income=closedThisMonth.reduce((s,r)=>s+ (r.paid||0),0);
+
+    const debtAll=state.reduce((s,r)=>{
+      const st=deriveStatus(r);
+      if(st==='debt') return s+Math.max(0,(r.amount||0)-(r.paid||0));
+      return s;
+    },0);
+
+    const inWork=state.filter(r=>deriveStatus(r)==='work'||deriveStatus(r)==='new').length;
+
+    document.getElementById('kpiIncome').textContent=fmt(income);
+    document.getElementById('kpiDebt').textContent=fmt(debtAll);
+    document.getElementById('kpiWork').textContent=inWork;
+    document.getElementById('kpiTotal').textContent=state.length;
+
+    const today=new Date();
+    const countAll=state.length;
+    if(countAll>0){
+      document.getElementById('kpiTotalSub').textContent='данные с '+ (new Date().getFullYear()) + ' г.';
+    } else {
+      document.getElementById('kpiTotalSub').textContent='добавьте первую заявку';
+    }
+  }
+
+  function uid(){ return 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+  function openModal(title, data){
+    document.getElementById('overlay').classList.add('open');
+    document.getElementById('modalTitle').textContent=title;
+    const idField=document.getElementById('fId');
+    const client=document.getElementById('fClient');
+    const work=document.getElementById('fWork');
+    const amount=document.getElementById('fAmount');
+    const paid=document.getElementById('fPaid');
+    const status=document.getElementById('fStatus');
+    const kind=document.getElementById('fKind');
+    const date=document.getElementById('fDate');
+
+    if(data){
+      idField.value=data.id;
+      client.value=data.client||'';
+      work.value=data.work||'';
+      amount.value=data.amount||'';
+      paid.value=data.paid||'';
+      status.value=data.status||'new';
+      kind.value=data.kind||'retail';
+      date.value=data.date||new Date().toISOString().slice(0,10);
+    } else {
+      idField.value='';
+      client.value='';work.value='';amount.value='';paid.value='';
+      status.value='new';kind.value='retail';
+      date.value=new Date().toISOString().slice(0,10);
+    }
+    setTimeout(()=>{client.focus()},60);
+  }
+  window.openCreate=function(){ openModal('Новая заявка', null); };
+  window.openEdit=function(id){
+    const r=state.find(x=>x.id===id);
+    if(r) openModal('Заявка — '+r.client, r);
+  };
+  window.closeModal=function(){ document.getElementById('overlay').classList.remove('open'); };
+  document.getElementById('overlay').addEventListener('click',e=>{
+    if(e.target.id==='overlay') closeModal();
+  });
+
+  function save(ev){
+    ev.preventDefault();
+    const id=document.getElementById('fId').value;
+    const rec={
+      id: id||uid(),
+      client: document.getElementById('fClient').value.trim(),
+      work: document.getElementById('fWork').value.trim(),
+      amount: Number(document.getElementById('fAmount').value)||0,
+      paid: Number(document.getElementById('fPaid').value)||0,
+      status: document.getElementById('fStatus').value,
+      kind: document.getElementById('fKind').value,
+      date: document.getElementById('fDate').value
+    };
+    if(!rec.client){ toast('Укажите клиента'); return; }
+    const i=state.findIndex(x=>x.id===rec.id);
+    if(i>=0) state[i]=rec; else state.push(rec);
+    persist();
+    closeModal();
+    render();
+    toast('Сохранено');
+  }
+  window.save=save;
+
+  window.del=function(id){
+    if(!confirm('Удалить заявку?')) return;
+    state=state.filter(x=>x.id!==id);
+    persist(); render(); toast('Заявка удалена');
+  };
+
+  function exportData(){
+    if(!state.length){ toast('Нет данных для экспорта'); return; }
+    const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='schetnik-'+new Date().toISOString().slice(0,10)+'.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Файл экспортирован. Храните его в надёжном месте.');
+  }
+  window.exportData=exportData;
+
+  window.importData=function(ev){
+    const file=ev.target.files[0];
+    if(!file) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const arr=JSON.parse(reader.result);
+        if(!Array.isArray(arr)) throw 0;
+        state=arr;
+        persist(); render();
+        toast('Данные импортированы: '+arr.length+' заявок');
+      }catch(e){ toast('Не удалось прочитать файл'); }
+    };
+    reader.readAsText(file);
+    ev.target.value='';
+  };
+
+  let toastTimer;
+  window.toast=function(msg){
+    const el=document.getElementById('toast');
+    el.textContent=msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+  };
+
+  // --- генерация документов (акт / счёт) через печать в PDF ---
+  window.rekvizity = {
+    performer: '_______________',
+    city: '___________'
+  };
+  const moscowRu=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  function docDateRu(iso){
+    if(!iso) return '___.___.____';
+    const d=new Date(iso+'T00:00:00');
+    if(isNaN(d)) return '___.___.____';
+    return d.getDate()+' '+moscowRu[d.getMonth()]+' '+d.getFullYear()+' г.';
+  }
+  function docDateNum(iso){
+    if(!iso) return '';
+    const d=new Date(iso+'T00:00:00');
+    if(isNaN(d)) return '';
+    return d.toLocaleDateString('ru-RU');
+  }
+  function setDoc(kind, id){
+    const r=state.find(x=>x.id===id);
+    if(!r){ toast('Заявка не найдена'); return; }
+    const now=new Date();
+    const numRek=window.rekvizity||{};
+    if(kind==='act'){
+      const el=document.getElementById('docAct');
+      el.querySelector('[data-actnum]').textContent=String(now.getDate()).padStart(2,'0')+'/'+String(now.getMonth()+1);
+      el.querySelector('[data-city]').textContent=numRek.city||'г. ______________';
+      el.querySelector('[data-date]').textContent='от '+docDateRu(r.date);
+      el.querySelector('[data-performer]').textContent=numRek.performer||'_______________';
+      el.querySelector('[data-client]').textContent=r.client||'';
+      el.querySelector('[data-actwork]').textContent=r.work||'—';
+      el.querySelector('[data-actamount]').textContent=fmtPlain(r.amount);
+      el.querySelector('[data-acttotal]').textContent=fmtPlain(r.amount)+' (выполнено в полном объёме)';
+      el.querySelector('[data-actnds]').textContent='не предусмотрен (без НДС)';
+    } else {
+      const el=document.getElementById('docBill');
+      el.querySelector('[data-billnum]').textContent=String(now.getDate()).padStart(2,'0');
+      el.querySelector('[data-billdate]').textContent=docDateNum(r.date||now);
+      el.querySelector('[data-billperformer]').textContent=numRek.performer||'_______________';
+      el.querySelector('[data-client]').textContent=r.client||'';
+      el.querySelector('[data-billwork]').textContent=r.work||'—';
+      el.querySelector('[data-billprice]').textContent=fmtPlain(r.amount);
+      el.querySelector('[data-billamount]').textContent=fmtPlain(r.amount);
+      el.querySelector('[data-billtotal]').textContent=fmtPlain(r.amount);
+      el.querySelector('[data-billtotal2]').textContent=fmtPlain(r.amount);
+      el.querySelector('[data-billnds]').textContent='не предусмотрен (без НДС)';
+    }
+    const container=document.getElementById('docContainer');
+    container.style.display='block';
+    document.body.classList.add('printing');
+    setTimeout(()=>window.print(), 60);
+  }
+  function fmtPlain(n){
+    const v=Math.round(n*100)/100;
+    return v.toLocaleString('ru-RU',{maximumFractionDigits:2});
+  }
+  window.printAct=function(id){ setDoc('act', id); };
+  window.printBill=function(id){ setDoc('bill', id); };
+  window.settingsRekv=function(){
+    const p=prompt('Ваше наименование / имя исполнителя (для актов и счетов):', window.rekvizity.performer||'');
+    if(p!==null) window.rekvizity.performer=p.trim()||'_______________';
+    const c=prompt('Ваш город (для акта):', window.rekvizity.city||'г. ______________');
+    if(c!==null) window.rekvizity.city=c.trim()||'г. ______________';
+    toast('Реквизиты обновлены');
+  };
+  window.afterprint=function(){
+    document.getElementById('docContainer').style.display='none';
+    document.body.classList.remove('printing');
+  };
+  if(window.matchMedia) window.matchMedia('print').addEventListener('change',m=>{ if(!m.matches){ afterprint(); } });
+  window.addEventListener('afterprint', afterprint);
+
+  // init
+  state=load();
+  currentMonth=new Date().toISOString().slice(0,7);
+  render();
+})();
+</script>
+</body>
+</html>
